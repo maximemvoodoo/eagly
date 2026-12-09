@@ -17,6 +17,10 @@ class const LogTabStrip({
   /// Used by the trailing "+" button in the imports-only workspace, where new
   /// tabs come from importing a file rather than starting a live capture.
   final VoidCallback? onImportLog,
+
+  /// The time a click happens at, for spotting double-clicks; tests pass a
+  /// clock they control.
+  final DateTime Function() now = DateTime.now,
 }) extends StatefulWidget {
   /// Two clicks on one tab within this read as a double-click.
   static const doubleClickTimeout = Duration(milliseconds: 400);
@@ -35,7 +39,7 @@ class _LogTabStripState extends State<LogTabStrip> {
   void _handleTap(int index) {
     final manager = widget.logManager;
     final tab = manager.tabs[index];
-    final now = DateTime.now();
+    final now = widget.now();
     final isDoubleClick =
         identical(tab, _lastTappedTab) &&
         _lastTapAt != null &&

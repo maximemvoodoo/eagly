@@ -12,23 +12,57 @@ Future<void> promptRenameLogTab(
 ) async {
   if (index < 0 || index >= manager.tabs.length) return;
   final tab = manager.tabs[index];
-  final current = manager.labelFor(index);
-  final field = TextEditingController(text: current)
-    ..selection = TextSelection(baseOffset: 0, extentOffset: current.length);
   final name = await showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => _RenameLogTabDialog(
+      current: manager.labelFor(index),
+      defaultLabel: manager.defaultLabelFor(index),
+    ),
+  );
+  if (name == null) return;
+  // The tabs may have moved while the dialog was open; rename the same tab.
+  final at = manager.tabs.indexOf(tab);
+  if (at >= 0) manager.renameTab(at, name);
+}
+
+/// The rename dialog. It owns its text controller, so the field still has
+/// one while the dialog animates closed.
+class const _RenameLogTabDialog({
+  required final String current,
+  required final String defaultLabel,
+}) extends StatefulWidget {
+  @override
+  State<_RenameLogTabDialog> createState() => _RenameLogTabDialogState();
+}
+
+class _RenameLogTabDialogState extends State<_RenameLogTabDialog> {
+  late final TextEditingController _field =
+      TextEditingController(text: widget.current)
+        ..selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: widget.current.length,
+        );
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       title: const Text('Rename log tab'),
       content: SizedBox(
         width: 320,
         child: TextField(
           key: const ValueKey('log-tab-name-field'),
-          controller: field,
+          controller: _field,
           autofocus: true,
           maxLength: 60,
           decoration: InputDecoration(
             labelText: 'Tab name',
-            hintText: manager.defaultLabelFor(index),
+            hintText: widget.defaultLabel,
             helperText: 'Leave empty to use the default name',
           ),
           onSubmitted: (value) => Navigator.of(context).pop(value),
@@ -40,17 +74,12 @@ Future<void> promptRenameLogTab(
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(context).pop(field.text),
+          onPressed: () => Navigator.of(context).pop(_field.text),
           child: const Text('Rename'),
         ),
       ],
-    ),
-  );
-  field.dispose();
-  if (name == null) return;
-  // The tabs may have moved while the dialog was open; rename the same tab.
-  final at = manager.tabs.indexOf(tab);
-  if (at >= 0) manager.renameTab(at, name);
+    );
+  }
 }
 
 /// Right-click menu for the log tab at [index]: rename it, show the tabs side

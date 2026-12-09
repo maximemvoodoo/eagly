@@ -51,9 +51,7 @@ class const RichTextResult({
 /// left in the text as it was written, so a line that merely contains a `<`
 /// reads unchanged.
 abstract final class UnityRichText {
-  static final RegExp _tagPattern = RegExp(
-    r'<(/?)([a-zA-Z]+)(?:=([^<>]*))?>',
-  );
+  static final RegExp _tagPattern = RegExp(r'<(/?)([a-zA-Z]+)(?:=([^<>]*))?>');
 
   /// [message] as rich text, or null when it has no tag that styles
   /// anything — the caller then shows the message as it is.
@@ -92,8 +90,7 @@ abstract final class UnityRichText {
     void restyle() {
       final next = _attributesOf(stack);
       if (next == current) return;
-      if (text.isNotEmpty &&
-          (runs.isEmpty || runs.last.$1 < text.length)) {
+      if (text.isNotEmpty && (runs.isEmpty || runs.last.$1 < text.length)) {
         runs.add((text.length, current));
       }
       current = next;

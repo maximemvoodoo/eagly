@@ -28,11 +28,7 @@ class const LogMessageDisplay({
     required int maxLines,
   }) {
     final parsed = richText ? UnityRichText.parse(message) : null;
-    return _truncate(
-      parsed?.text ?? message,
-      parsed?.runs,
-      maxLines,
-    );
+    return _truncate(parsed?.text ?? message, parsed?.runs, maxLines);
   }
 
   /// [of] for [entry], with the rich-text parse kept on the entry so a row

@@ -22,6 +22,10 @@ void main() {
     int messageMaxLines = 0,
     bool richText = false,
   }) async {
+    // Wide enough for the fixed columns and the message's chip after them.
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final scrollController = ScrollController();
     addTearDown(scrollController.dispose);
     await tester.pumpWidget(

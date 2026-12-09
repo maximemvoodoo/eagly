@@ -90,8 +90,11 @@ void main() {
       expect(display.text, 'a\nb');
       expect(display.hiddenLineCount, 2);
       expect(
-        LogMessageDisplay.of('a\nb', richText: false, maxLines: 2)
-            .hiddenLineCount,
+        LogMessageDisplay.of(
+          'a\nb',
+          richText: false,
+          maxLines: 2,
+        ).hiddenLineCount,
         0,
       );
     });

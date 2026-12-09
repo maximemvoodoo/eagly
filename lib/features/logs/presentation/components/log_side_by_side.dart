@@ -47,10 +47,12 @@ class _LogSideBySideState extends State<LogSideBySide> {
     final left = widget.keys[index];
     final right = widget.keys[index + 1];
     final pair = _fractions[left]! + _fractions[right]!;
-    final nextLeft = (_fractions[left]! + delta).clamp(
-      LogSideBySide.minFraction,
-      math.max(LogSideBySide.minFraction, pair - LogSideBySide.minFraction),
-    );
+    final nextLeft = (_fractions[left]! + delta)
+        .clamp(
+          LogSideBySide.minFraction,
+          math.max(LogSideBySide.minFraction, pair - LogSideBySide.minFraction),
+        )
+        .toDouble();
     setState(() {
       _fractions[left] = nextLeft;
       _fractions[right] = pair - nextLeft;
