@@ -350,6 +350,11 @@ class LogController(super.session, {required LogTabSettings initialSettings})
     return List.unmodifiable(_knownPackageFilters);
   }
 
+  /// The name the user gave this tab; null shows its default label
+  /// ("Logs 2", the imported file's name). Set through
+  /// `LogSessionManager.renameTab`, which repaints the tab strip.
+  String? customName;
+
   bool get wrapText => _settings.wrapText;
   bool get autoScroll => _settings.autoScroll;
   bool get collapseRepeats => _settings.collapseRepeats;

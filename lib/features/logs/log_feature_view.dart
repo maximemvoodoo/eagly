@@ -14,6 +14,8 @@ import '../../utils/log_entry_utils.dart';
 import '../../utils/utils.dart';
 import 'presentation/components/log_export_dialog.dart';
 import 'presentation/components/log_filter_area.dart';
+import 'presentation/components/log_side_by_side.dart';
+import 'presentation/components/log_tab_actions.dart';
 import 'presentation/components/scroll_to_end_button.dart';
 import 'presentation/components/log_status_bar.dart';
 import 'presentation/components/toolbar.dart';
@@ -22,7 +24,8 @@ import 'log_session_manager.dart';
 
 /// The Logs feature pane for a single device: toolbar (with log-tab strip),
 /// filter area, the log viewer (with empty/search/scroll overlays), and a
-/// status bar. Supports multiple live and imported log tabs.
+/// status bar. Supports multiple live and imported log tabs, shown one at a
+/// time or side by side ([LogSessionManager.showsSideBySide]).
 class const LogFeatureView({
   super.key,
   required final LogSessionManager logManager,
@@ -98,6 +101,9 @@ class _LogFeatureViewState extends FeatureViewState<LogFeatureView> {
   Widget buildContent(BuildContext context) {
     final controller = logManager.selectedTab;
     if (controller == null) return const SizedBox.shrink();
+    if (logManager.showsSideBySide) {
+      return _buildSideBySide(context, controller);
+    }
 
     return AnimatedBuilder(
       animation: Listenable.merge([
@@ -122,6 +128,57 @@ class _LogFeatureViewState extends FeatureViewState<LogFeatureView> {
         ],
       ),
       statusBar: _buildStatusBar(context, controller),
+    );
+  }
+
+  /// Every tab at once, in resizable columns. The header still holds the
+  /// tab strip and drives the selected tab; each column has its own filter,
+  /// list and status bar, and a click anywhere in it selects its tab.
+  Widget _buildSideBySide(BuildContext context, LogController selected) {
+    final tabs = logManager.tabs;
+    return FeaturePane(
+      header: AnimatedBuilder(
+        animation: Listenable.merge([selected, session]),
+        builder: (context, _) => _buildToolbar(context, selected),
+      ),
+      body: LogSideBySide(
+        keys: [for (final tab in tabs) ObjectKey(tab)],
+        columnBuilder: (context, index) =>
+            _buildTabColumn(context, index, tabs[index]),
+      ),
+    );
+  }
+
+  Widget _buildTabColumn(
+    BuildContext context,
+    int index,
+    LogController controller,
+  ) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        controller,
+        session,
+        widget.appMemoryBytesListenable,
+      ]),
+      builder: (context, _) => LogSideBySideColumn(
+        label: logManager.labelFor(index),
+        isImported: controller.isImported,
+        selected: index == logManager.selectedIndex,
+        onSelect: () => logManager.selectTab(index),
+        onRename: () => promptRenameLogTab(context, logManager, index),
+        onContextMenu: (position) =>
+            showLogTabMenu(context, position, logManager, index),
+        onClose: logManager.canClose(index)
+            ? () => logManager.closeTab(index)
+            : null,
+        children: [
+          _buildFilterArea(context, controller),
+          if (controller.liveLoggingInterrupted)
+            _buildInterruptionBanner(context, controller),
+          Expanded(child: _buildViewerArea(context, controller)),
+          _buildStatusBar(context, controller),
+        ],
+      ),
     );
   }
 

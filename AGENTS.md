@@ -311,7 +311,16 @@ listens and turns connect/disconnect transitions into `onDeviceConnected()` /
   never vanishes under the cursor. Accents are one map, `EaglyTheme.frameworkAccentColors`,
   read through `frameworkColor`; `test/framework_accent_test.dart` holds each to 4.5:1.
 - **Multiple log tabs** per device via `LogSessionManager` (first live tab is permanent;
-  extra live + imported tabs allowed).
+  extra live + imported tabs allowed). A tab can be renamed — double-click it (spotted by
+  hand in `LogTabStrip`, since `onDoubleTap` would delay every tab switch) or its right-click
+  menu (`log_tab_actions.dart`); the name lives on `LogController.customName`, a blank one
+  restores `defaultLabelFor`, and it isn't persisted (tabs aren't). **Side by side**
+  (`LogSessionManager.sideBySide`, toolbar or tab menu, needs two tabs and turns off when
+  closing leaves one) shows every tab at once in `LogSideBySide`'s resizable columns: the
+  header keeps the tab strip and drives the *selected* tab, each column has its own filter,
+  list and status bar, and pressing anywhere in a column selects its tab. Columns are keyed
+  by their controller so closing one leaves the others' scroll and selection alone.
+  `SplitHandle` (`presentation/components/`) is the divider the network pane uses too.
 - **Screen captures:** screenshots and `screenrecord` videos taken from the mirror pane
   go straight to a capture folder — `CaptureStorage` (`features/mirror/services/`), default
   `<Pictures>/Eagly`, overridable in Settings — under a timestamped, de-duplicated name.

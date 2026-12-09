@@ -29,8 +29,47 @@ class LogSessionManager extends TabListManager<LogController> {
   /// capture — new tabs come from importing files, not [addLiveTab].
   bool get isImportsOnly => _importsOnly;
 
-  /// Human-readable label for the tab at [index].
-  String labelFor(int index) {
+  /// Whether every tab is shown at once, side by side, rather than only the
+  /// selected one. Only takes effect with two tabs or more ([showsSideBySide]),
+  /// and turns itself off when closing leaves one.
+  bool get sideBySide => _sideBySide;
+  bool _sideBySide = false;
+
+  /// Whether the pane shows its tabs side by side right now.
+  bool get showsSideBySide => _sideBySide && tabCount > 1;
+
+  /// Whether [toggleSideBySide] can turn side by side on.
+  bool get canShowSideBySide => tabCount > 1;
+
+  void toggleSideBySide() {
+    if (!_sideBySide && !canShowSideBySide) return;
+    _sideBySide = !_sideBySide;
+    notifyChanged();
+  }
+
+  @override
+  void closeTab(int index) {
+    super.closeTab(index);
+    if (_sideBySide && tabCount < 2) {
+      _sideBySide = false;
+      notifyChanged();
+    }
+  }
+
+  /// Names the tab at [index]; a blank [name] gives it back its default
+  /// label.
+  void renameTab(int index, String? name) {
+    if (index < 0 || index >= tabCount) return;
+    final trimmed = name?.trim();
+    final next = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    final tab = tabAt(index);
+    if (tab.customName == next) return;
+    tab.customName = next;
+    notifyChanged();
+  }
+
+  /// The label the tab at [index] has without a name of its own.
+  String defaultLabelFor(int index) {
     final tab = tabAt(index);
     if (tab.isImported) {
       final name = tab.importedFileName ?? 'Imported';
@@ -44,6 +83,11 @@ class LogSessionManager extends TabListManager<LogController> {
         .length;
     return liveRank <= 1 ? 'Logs' : 'Logs $liveRank';
   }
+
+  /// Human-readable label for the tab at [index]: the name the user gave it,
+  /// or [defaultLabelFor].
+  String labelFor(int index) =>
+      tabAt(index).customName ?? defaultLabelFor(index);
 
   /// Whether the tab at [index] can be closed. In the imports-only workspace
   /// at least one tab is always kept (the first imported file is permanent).

@@ -94,6 +94,21 @@ class const Toolbar({
           onPressed: c.toggleCollapseRepeats,
         ),
 
+        ToolbarAction(
+          icon: Icons.vertical_split_outlined,
+          label: logManager.showsSideBySide
+              ? 'Show one tab at a time'
+              : 'Show tabs side by side',
+          tooltip: !logManager.canShowSideBySide
+              ? 'Open a second tab to show tabs side by side'
+              : logManager.showsSideBySide
+              ? 'Show one tab at a time'
+              : 'Show tabs side by side',
+          isActive: logManager.showsSideBySide,
+          onPressed: logManager.canShowSideBySide
+              ? logManager.toggleSideBySide
+              : null,
+        ),
         _messageLinesAction(c),
         ToolbarAction(
           icon: Icons.format_color_text,

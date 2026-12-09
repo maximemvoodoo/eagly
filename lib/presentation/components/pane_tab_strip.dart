@@ -55,6 +55,9 @@ class const PaneTabChip({
   required final VoidCallback onTap,
   required final VoidCallback? onClose,
   final String? tooltip,
+
+  /// Right-click on the tab, at the pointer's global position.
+  final ValueChanged<Offset>? onContextMenu,
   final Widget? leading,
   final double maxLabelWidth = 110,
 
@@ -77,6 +80,9 @@ class const PaneTabChip({
         waitDuration: const Duration(milliseconds: 600),
         child: InkWell(
           onTap: onTap,
+          onSecondaryTapUp: onContextMenu == null
+              ? null
+              : (details) => onContextMenu!(details.globalPosition),
           mouseCursor: SystemMouseCursors.click,
           borderRadius: BorderRadius.circular(6),
           child: AnimatedContainer(

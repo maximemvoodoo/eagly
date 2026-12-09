@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../presentation/components/feature_view.dart';
 import '../../presentation/components/overflow_toolbar.dart';
+import '../../presentation/components/split_handle.dart';
 import '../../presentation/theme/app_theme.dart';
 import '../../utils/utils.dart';
 import 'components/network_empty_guide.dart';
@@ -198,7 +199,7 @@ class _NetworkFeatureViewState extends FeatureViewState<NetworkFeatureView> {
                     child: list,
                   ),
                   if (beside) ...[
-                    _SplitHandle(
+                    SplitHandle(
                       onDrag: (dx) => setState(() {
                         _listFraction = (_listFraction + dx / width).clamp(
                           0.2,
@@ -338,41 +339,6 @@ class const _SourceStatus({
         const SizedBox(width: 6),
         Text(label),
       ],
-    );
-  }
-}
-
-/// The draggable divider between the list and an open exchange.
-class const _SplitHandle({required final ValueChanged<double> onDrag})
-    extends StatefulWidget {
-  @override
-  State<_SplitHandle> createState() => _SplitHandleState();
-}
-
-class _SplitHandleState extends State<_SplitHandle> {
-  bool _active = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return MouseRegion(
-      cursor: SystemMouseCursors.resizeColumn,
-      onEnter: (_) => setState(() => _active = true),
-      onExit: (_) => setState(() => _active = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragUpdate: (details) => widget.onDrag(details.delta.dx),
-        child: SizedBox(
-          width: 7,
-          child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: _active ? 3 : 1,
-              color: _active ? cs.primary : cs.outlineVariant,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
