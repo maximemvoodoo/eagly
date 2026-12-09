@@ -10,6 +10,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../data/models/log_column.dart';
 import '../../data/models/log_entry.dart';
+import '../../data/models/log_message_color.dart';
 import '../../services/log_display_list.dart';
 import '../../services/log_message_display.dart';
 import '../../../../services/preferences_service.dart';
@@ -228,6 +229,9 @@ class _LogViewerState extends State<LogViewer> {
     widget.scrollController.addListener(_handleVerticalScroll);
     // Rebuild when the global log font size preference changes.
     PreferencesService.logFontSizeListenable.addListener(_onFontSizeChanged);
+    PreferencesService.logMessageColorListenable.addListener(
+      _onMessageColorChanged,
+    );
   }
 
   @override
@@ -287,6 +291,9 @@ class _LogViewerState extends State<LogViewer> {
     _ownListController?.dispose();
     widget.scrollController.removeListener(_handleVerticalScroll);
     PreferencesService.logFontSizeListenable.removeListener(_onFontSizeChanged);
+    PreferencesService.logMessageColorListenable.removeListener(
+      _onMessageColorChanged,
+    );
     _timestampHeaderDate.dispose();
     super.dispose();
   }
@@ -307,6 +314,14 @@ class _LogViewerState extends State<LogViewer> {
       _largestBuiltMessageWidth = 0;
     });
   }
+
+  void _onMessageColorChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// The colour messages are drawn in, from Settings.
+  LogMessageColor get _messageColor =>
+      PreferencesService.logMessageColorListenable.value;
 
   /// Scrolls so the matched row is visible.
   ///
@@ -1313,6 +1328,7 @@ class _LogViewerState extends State<LogViewer> {
     return LogRow(
       repeat: repeat,
       messageDisplay: messageDisplay,
+      messageColor: _messageColor,
       messageExpanded: expanded,
       onToggleMessageExpanded: widget.messageMaxLines <= 0
           ? null

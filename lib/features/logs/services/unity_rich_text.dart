@@ -169,7 +169,6 @@ abstract final class UnityRichText {
   };
 
   /// `red`, `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`; null otherwise.
-  @visibleForTesting
   static Color? parseColor(String value) {
     final v = value.trim().toLowerCase();
     final named = namedColors[v];

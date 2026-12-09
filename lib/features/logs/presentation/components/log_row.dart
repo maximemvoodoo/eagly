@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/models/log_column.dart';
 import '../../data/models/log_entry.dart';
+import '../../data/models/log_message_color.dart';
 import '../../services/log_display_list.dart';
 import '../../services/log_message_display.dart';
 import '../../services/unity_rich_text.dart';
@@ -58,6 +59,9 @@ class const LogRow({
   /// Unfolds or folds a message cut to the tab's lines per message, from
   /// its chip; null leaves the chip out.
   final VoidCallback? onToggleMessageExpanded,
+
+  /// The colour the message is drawn in (Settings → Message colour).
+  final LogMessageColor messageColor = LogMessageColor.neutral,
 }) extends StatelessWidget {
   Color _specialAccentColor(BuildContext context) {
     final theme = context.eaglyTheme;
@@ -686,7 +690,18 @@ class const LogRow({
             appendRowTerminator: lastVisibleColumn == col,
           ),
       if (isVisible(LogColumn.message))
-        _messageCell(context, rowStyle, levelColor, highlightColor),
+        _messageCell(
+          context,
+          monoStyle.copyWith(
+            color: messageColor.resolve(
+              logTheme,
+              Theme.of(context).brightness,
+              log.level,
+            ),
+          ),
+          levelColor,
+          highlightColor,
+        ),
     ];
 
     final rowChildren = <Widget>[];

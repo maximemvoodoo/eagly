@@ -157,6 +157,11 @@ listens and turns connect/disconnect transitions into `onDeviceConnected()` /
   and rebuild only when the filtered list is replaced or loses lines. "Collapse repeats" is a
   per-tab toggle seeded from `PreferencesService.collapseRepeats` (Settings → Defaults for
   new tabs).
+- **Message colour:** a log row's message is drawn in `LogMessageColor` (Settings → Message
+  colour; `PreferencesService.logMessageColor`, listenable so open viewers repaint): a neutral
+  grey by default (light on dark, dark on light), the level's colour (`byLevel`, the old look),
+  or any colour. It is the *base* colour — verbose, debug and info only; warnings, errors and
+  faults always keep their level colour, and the level badge never changes.
 - **Message display (lines per message, rich text):** like the Unity console, a tab can
   cut each message to its first N lines (`LogTabSettings.messageMaxLines`, 0 = all; the
   toolbar's "Lines per message" picker) and render Unity rich-text tags — `<b>`, `<i>`,

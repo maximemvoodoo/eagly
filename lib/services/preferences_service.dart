@@ -8,6 +8,7 @@ import '../features/apps/data/apps_view_options.dart';
 import '../features/file_manager/data/file_view_options.dart';
 import '../features/logs/data/models/log_column.dart';
 import '../features/logs/data/models/log_level.dart';
+import '../features/logs/data/models/log_message_color.dart';
 import '../features/logs/data/models/log_tab_settings.dart';
 
 extension SharedPreferencesJson on SharedPreferences {
@@ -34,6 +35,7 @@ class PreferencesService {
     _prefs = await SharedPreferences.getInstance();
     themeModeListenable.value = themeMode;
     logFontSizeListenable.value = logFontSize;
+    logMessageColorListenable.value = logMessageColor;
     recentLogFilesListenable.value = recentLogFiles;
     tipsEnabledListenable.value = tipsEnabled;
     zoomLevelListenable.value = zoomLevel;
@@ -69,6 +71,7 @@ class PreferencesService {
   static const _keyLastFileDialogDirectory = 'lastFileDialogDirectory';
   static const _keyLogExportFormat = 'logExportFormat';
   static const _keyLogFontSize = 'logFontSize';
+  static const _keyLogMessageColor = 'logMessageColor';
   static const _keyRecentLogFiles = 'recentLogFiles';
   static const _keyTipsEnabled = 'tipsEnabled';
   static const _keyTipRotationIndex = 'tipRotationIndex';
@@ -256,6 +259,18 @@ class PreferencesService {
     if ((current - clamped).abs() < 0.0001) return;
     logFontSizeListenable.value = clamped;
     _prefs.setDouble(_keyLogFontSize, clamped);
+  }
+
+  /// The colour log messages are drawn in (Settings → Message colour);
+  /// listenable so open log views repaint when it changes.
+  static final ValueNotifier<LogMessageColor> logMessageColorListenable =
+      ValueNotifier(LogMessageColor.neutral);
+
+  static LogMessageColor get logMessageColor =>
+      LogMessageColor.decode(_prefs.getString(_keyLogMessageColor));
+  static set logMessageColor(LogMessageColor v) {
+    logMessageColorListenable.value = v;
+    _prefs.setString(_keyLogMessageColor, v.encode());
   }
 
   // --- Zoom level (scales the entire app: fonts, paddings, dimensions) ---

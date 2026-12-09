@@ -18,6 +18,7 @@ import '../../presentation/components/app_log_overlay.dart';
 import '../../presentation/components/eagly_dialog.dart';
 import '../../presentation/theme/app_theme.dart';
 import '../../utils/android_sdk_path.dart';
+import 'components/log_message_color_setting.dart';
 import 'components/settings_section_card.dart';
 import '../../presentation/components/snack_bars.dart';
 
@@ -299,6 +300,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ],
                       ),
+                    ],
+                  ),
+                ),
+                SettingsRow(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Message colour',
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                            Text(
+                              'Verbose, debug and info lines; warnings and '
+                              'errors keep their colour',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const LogMessageColorSetting(),
                     ],
                   ),
                 ),
