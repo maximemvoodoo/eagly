@@ -11,6 +11,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 import '../../data/models/log_column.dart';
 import '../../data/models/log_entry.dart';
 import '../../services/log_display_list.dart';
+import '../../services/log_message_display.dart';
 import '../../../../services/preferences_service.dart';
 import '../../../../presentation/theme/app_theme.dart';
 import '../../../../utils/log_entry_utils.dart';
@@ -91,6 +92,13 @@ class const LogViewer({
   /// The viewer makes its own when none is given.
   final ListController? listController,
   required final bool wrapText,
+
+  /// Most lines of a message a row shows; 0 shows them all. A row cut short
+  /// ends in a chip that unfolds it.
+  final int messageMaxLines = 0,
+
+  /// Whether messages render Unity rich-text tags (`<b>`, `<color=…>`, …).
+  final bool richText = false,
   final VoidCallback? onLogRowTap,
   final bool rowSelectionMode = false,
   final Set<int> selectedRowIndices = const <int>{},
@@ -160,6 +168,10 @@ class _LogViewerState extends State<LogViewer> {
   );
   double _largestBuiltMessageWidth = 0;
   bool _messageWidthRefreshScheduled = false;
+
+  /// Ids ([LogEntry.id]) of the rows unfolded past
+  /// [LogViewer.messageMaxLines] from their chip.
+  final Set<int> _expandedMessageIds = <int>{};
 
   /// The app zoom, applied as a text scale. Measurements must use it or the
   /// message column comes out narrower than the text actually rendered.
@@ -615,21 +627,26 @@ class _LogViewerState extends State<LogViewer> {
     });
   }
 
-  void _recordBuiltMessageWidth(String message, [LogRepeat? repeat]) {
+  void _recordBuiltMessageWidth(
+    String message, {
+    LogRepeat? repeat,
+    String? linesChipText,
+  }) {
     if (widget.wrapText || !_isVisible(LogColumn.message)) return;
     var measuredWidth = _measureMessageWidth(message);
-    if (repeat != null) {
-      // The chip trails the message's last line; room for its text, its
-      // padding and the gap before it.
+    final chips = [
+      ?linesChipText,
+      if (repeat != null) LogRow.repeatChipText(repeat),
+    ];
+    if (chips.isNotEmpty) {
+      // The chips trail the message's last line; room for their text, their
+      // padding and the gaps before them.
       final lastLine = message.substring(message.lastIndexOf('\n') + 1);
       measuredWidth = math.max(
         measuredWidth,
-        _measureTextWidth(
-              '$lastLine ${LogRow.repeatChipText(repeat)}',
-              _monoStyle,
-            ) +
+        _measureTextWidth('$lastLine ${chips.join(' ')}', _monoStyle) +
             kMessageHorizontalPadding +
-            32,
+            32 * chips.length,
       );
     }
     if (measuredWidth <= _largestBuiltMessageWidth) return;
@@ -1289,10 +1306,21 @@ class _LogViewerState extends State<LogViewer> {
     double messageWidth,
     double viewportWidth,
     LogRepeat? repeat,
+    LogMessageDisplay messageDisplay,
   ) {
     final onToggleRepeat = widget.onToggleRepeat;
+    final expanded = _expandedMessageIds.contains(log.id);
     return LogRow(
       repeat: repeat,
+      messageDisplay: messageDisplay,
+      messageExpanded: expanded,
+      onToggleMessageExpanded: widget.messageMaxLines <= 0
+          ? null
+          : () => setState(() {
+              if (!_expandedMessageIds.remove(log.id)) {
+                _expandedMessageIds.add(log.id);
+              }
+            }),
       onToggleRepeat: repeat == null || onToggleRepeat == null
           ? null
           : () => onToggleRepeat(index),
@@ -1384,7 +1412,7 @@ class _LogViewerState extends State<LogViewer> {
         final logs = widget.logs;
         return LogRow.estimateHeight(
           message: index != null && index < logs.length
-              ? logs[index].message
+              ? _messageDisplay(logs[index]).text
               : '',
           monoStyle: monoStyle,
           wrapText: widget.wrapText,
@@ -1401,7 +1429,15 @@ class _LogViewerState extends State<LogViewer> {
       itemBuilder: (_, i) {
         final log = widget.logs[i];
         final repeat = widget.repeatAt?.call(i);
-        _recordBuiltMessageWidth(log.message, repeat);
+        final display = _messageDisplay(log);
+        _recordBuiltMessageWidth(
+          display.text,
+          repeat: repeat,
+          linesChipText: LogRow.linesChipText(
+            display.hiddenLineCount,
+            expanded: _expandedMessageIds.contains(log.id),
+          ),
+        );
         return _RowBoundsReporter(
           index: i,
           key: ValueKey<int>(log.id),
@@ -1410,10 +1446,28 @@ class _LogViewerState extends State<LogViewer> {
           child: BuiltRowMarker(
             id: log.id,
             registry: _builtRows,
-            child: _buildLogRow(log, i, messageWidth, viewportWidth, repeat),
+            child: _buildLogRow(
+              log,
+              i,
+              messageWidth,
+              viewportWidth,
+              repeat,
+              display,
+            ),
           ),
         );
       },
+    );
+  }
+
+  /// [log]'s message as its row shows it.
+  LogMessageDisplay _messageDisplay(LogEntry log) {
+    return LogMessageDisplay.forEntry(
+      log,
+      richText: widget.richText && !log.isSpecialEntry,
+      maxLines: log.isSpecialEntry || _expandedMessageIds.contains(log.id)
+          ? 0
+          : widget.messageMaxLines,
     );
   }
 

@@ -55,6 +55,8 @@ class PreferencesService {
   static const _keyWrapText = 'wrapText';
   static const _keyAutoScroll = 'autoScroll';
   static const _keyCollapseRepeats = 'collapseRepeats';
+  static const _keyMessageMaxLines = 'messageMaxLines';
+  static const _keyRichText = 'richText';
   static const _keySelectedLogLevel = 'selectedLogLevel';
   static const _keySelectedAndroidLogLevel = 'selectedAndroidLogLevel';
   static const _keySelectedIosLogLevel = 'selectedIosLogLevel';
@@ -109,6 +111,16 @@ class PreferencesService {
   static bool get collapseRepeats =>
       _prefs.getBool(_keyCollapseRepeats) ?? true;
   static set collapseRepeats(bool v) => _prefs.setBool(_keyCollapseRepeats, v);
+
+  /// Most lines of a message new log tabs show per row; 0 shows them all.
+  static int get messageMaxLines =>
+      max(0, _prefs.getInt(_keyMessageMaxLines) ?? 0);
+  static set messageMaxLines(int v) =>
+      _prefs.setInt(_keyMessageMaxLines, max(0, v));
+
+  /// Whether new log tabs render Unity rich-text tags in messages.
+  static bool get richText => _prefs.getBool(_keyRichText) ?? true;
+  static set richText(bool v) => _prefs.setBool(_keyRichText, v);
 
   static LogLevel get selectedLogLevel => LogLevel.fromStored(
     _prefs.getString(_keySelectedLogLevel) ??
@@ -274,6 +286,8 @@ class PreferencesService {
     hiddenColumns: hiddenColumns,
     columnWidths: columnWidths,
     collapseRepeats: collapseRepeats,
+    messageMaxLines: messageMaxLines,
+    richText: richText,
   );
 
   // --- Screen capture (screenshots / recordings) ---

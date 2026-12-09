@@ -353,6 +353,8 @@ class LogController(super.session, {required LogTabSettings initialSettings})
   bool get wrapText => _settings.wrapText;
   bool get autoScroll => _settings.autoScroll;
   bool get collapseRepeats => _settings.collapseRepeats;
+  int get messageMaxLines => _settings.messageMaxLines;
+  bool get richText => _settings.richText;
   LogLevel get selectedLogLevel => _settings.selectedLogLevel;
   int get logLinesLimit => _settings.logLinesLimit;
   Set<String> get hiddenColumns => _settings.hiddenColumns;
@@ -818,6 +820,20 @@ class LogController(super.session, {required LogTabSettings initialSettings})
   void toggleWrapText() {
     _logViewerRevision++;
     _updateSettings(_settings.copyWith(wrapText: !wrapText));
+  }
+
+  /// Shows at most [lines] lines of each message (0: all of them).
+  void setMessageMaxLines(int lines) {
+    final next = lines < 0 ? 0 : lines;
+    if (next == messageMaxLines) return;
+    _logViewerRevision++;
+    _updateSettings(_settings.copyWith(messageMaxLines: next));
+  }
+
+  /// Renders Unity rich-text tags in messages, or shows them as written.
+  void toggleRichText() {
+    _logViewerRevision++;
+    _updateSettings(_settings.copyWith(richText: !richText));
   }
 
   void toggleAutoScroll() {

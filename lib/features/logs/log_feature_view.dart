@@ -199,6 +199,8 @@ class _LogFeatureViewState extends FeatureViewState<LogFeatureView> {
       scrollController: controller.scrollController,
       listController: controller.listController,
       wrapText: controller.wrapText,
+      messageMaxLines: controller.messageMaxLines,
+      richText: controller.richText,
       onLogRowTap: controller.disableAutoScroll,
       onUserScroll: controller.disableAutoScroll,
       rowSelectionMode: controller.rowSelectionMode,

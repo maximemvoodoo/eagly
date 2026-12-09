@@ -4,6 +4,7 @@ import '../../../../presentation/components/feature_view.dart';
 import '../../../../presentation/components/overflow_toolbar.dart';
 import '../../log_controller.dart';
 import '../../log_session_manager.dart';
+import '../../data/models/log_tab_settings.dart';
 import 'log_tab_strip.dart';
 
 /// Header of the Logs pane — a standard [FeatureViewHeader] whose title
@@ -93,6 +94,17 @@ class const Toolbar({
           onPressed: c.toggleCollapseRepeats,
         ),
 
+        _messageLinesAction(c),
+        ToolbarAction(
+          icon: Icons.format_color_text,
+          label: 'Rich text',
+          tooltip: c.richText
+              ? 'Rich text ON (<b>, <i>, <color>, <size>)'
+              : 'Rich text OFF: tags shown as written',
+          isActive: c.richText,
+          onPressed: c.toggleRichText,
+        ),
+
         // ── Menu only: copy everything, export, import ────────────────
         // Row selection mode is the checklist button on the column header.
         ToolbarAction(
@@ -116,6 +128,45 @@ class const Toolbar({
           menuOnly: true,
         ),
       ],
+    );
+  }
+
+  /// A lines-per-message picker in the bar, like the Unity console's
+  /// "Log Entry" menu; in the overflow menu, where an action can't open a
+  /// submenu, the entry steps to the next choice instead.
+  ToolbarAction _messageLinesAction(LogController c) {
+    const choices = LogTabSettings.messageMaxLinesChoices;
+    final current = c.messageMaxLines;
+    final index = choices.indexOf(current);
+    final next = choices[(index + 1) % choices.length];
+    String label(int lines) => switch (lines) {
+      0 => 'All lines',
+      1 => '1 line',
+      _ => '$lines lines',
+    };
+    return ToolbarAction(
+      icon: Icons.format_line_spacing,
+      label: 'Lines per message: ${label(current)}',
+      isActive: current > 0,
+      onPressed: () => c.setMessageMaxLines(next),
+      barBuilder: (context, action) => PopupMenuButton<int>(
+        tooltip: 'Lines per message: ${label(current)}',
+        iconSize: FeatureViewHeader.iconSize,
+        icon: Icon(
+          action.icon,
+          color: current > 0 ? Theme.of(context).colorScheme.primary : null,
+        ),
+        initialValue: current,
+        onSelected: c.setMessageMaxLines,
+        itemBuilder: (context) => [
+          for (final lines in choices)
+            CheckedPopupMenuItem(
+              value: lines,
+              checked: lines == current,
+              child: Text(label(lines)),
+            ),
+        ],
+      ),
     );
   }
 }

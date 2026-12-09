@@ -7,6 +7,7 @@ import 'package:gap/gap.dart';
 import '../../presentation/components/app_icon_button.dart';
 import '../emulator_manager/services/android_sdk_picker.dart';
 import '../logs/data/models/log_level.dart';
+import '../logs/data/models/log_tab_settings.dart';
 import '../mcp/components/mcp_settings_section.dart';
 import '../mcp/mcp_server_controller.dart';
 import '../mirror/services/capture_storage.dart';
@@ -44,6 +45,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _wrapText;
   late bool _autoScroll;
   late bool _collapseRepeats;
+  late bool _richText;
+  late int _messageMaxLines;
   late LogLevel _selectedLogLevel;
   late double _logFontSize;
   late double _zoomLevel;
@@ -61,6 +64,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _wrapText = PreferencesService.wrapText;
     _autoScroll = PreferencesService.autoScroll;
     _collapseRepeats = PreferencesService.collapseRepeats;
+    _richText = PreferencesService.richText;
+    _messageMaxLines = PreferencesService.messageMaxLines;
     _selectedLogLevel = PreferencesService.selectedLogLevel;
     _logFontSize = PreferencesService.logFontSize;
     _zoomLevel = PreferencesService.zoomLevel;
@@ -395,6 +400,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     setState(() => _collapseRepeats = value);
                     PreferencesService.collapseRepeats = value;
                   },
+                ),
+                SwitchListTile(
+                  dense: true,
+                  value: _richText,
+                  title: const Text('Rich text'),
+                  subtitle: const Text(
+                    'Render Unity tags in messages: <b>, <i>, <color>, <size>',
+                  ),
+                  onChanged: (value) {
+                    setState(() => _richText = value);
+                    PreferencesService.richText = value;
+                  },
+                ),
+                ListTile(
+                  dense: true,
+                  title: const Text('Lines per message'),
+                  subtitle: const Text(
+                    'Longer messages show a chip that unfolds them',
+                  ),
+                  trailing: SizedBox(
+                    width: 200,
+                    child: DropdownButtonFormField<int>(
+                      initialValue:
+                          LogTabSettings.messageMaxLinesChoices.contains(
+                            _messageMaxLines,
+                          )
+                          ? _messageMaxLines
+                          : 0,
+                      isExpanded: true,
+                      items: [
+                        for (final lines
+                            in LogTabSettings.messageMaxLinesChoices)
+                          DropdownMenuItem<int>(
+                            value: lines,
+                            child: Text(switch (lines) {
+                              0 => 'All lines',
+                              1 => '1 line',
+                              _ => '$lines lines',
+                            }),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _messageMaxLines = value);
+                        PreferencesService.messageMaxLines = value;
+                      },
+                    ),
+                  ),
                 ),
                 ListTile(
                   dense: true,

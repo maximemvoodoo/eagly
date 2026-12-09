@@ -157,6 +157,17 @@ listens and turns connect/disconnect transitions into `onDeviceConnected()` /
   and rebuild only when the filtered list is replaced or loses lines. "Collapse repeats" is a
   per-tab toggle seeded from `PreferencesService.collapseRepeats` (Settings → Defaults for
   new tabs).
+- **Message display (lines per message, rich text):** like the Unity console, a tab can
+  cut each message to its first N lines (`LogTabSettings.messageMaxLines`, 0 = all; the
+  toolbar's "Lines per message" picker) and render Unity rich-text tags — `<b>`, `<i>`,
+  `<color=…>`, `<size=…>` — instead of showing them (`richText`, default on). Both are
+  per-tab, seeded from `PreferencesService` (Settings → Defaults for new tabs), and only
+  change how a row *looks*: `LogMessageDisplay` (`features/logs/services/`) turns a message
+  into the shown text, style runs and hidden-line count, and the viewer measures and
+  estimates rows from that text. Filters, search matching, copy and export keep using the
+  raw `LogEntry.message`. `UnityRichText` only takes out tags that close in order; any other
+  `<…>` stays as written. A cut row ends in a "+N lines" chip that unfolds it in place
+  (held in `LogViewer` state by `LogEntry.id`, reset when the viewer is rebuilt).
 - **`LogEntry`:** `type == LogEntryType.log` is a real device line; all other types
   (`started`/`paused`/`stopped`/`resumed`/`notice`/`error`/`restarted`) are *special*
   entries rendered inline as dividers and skipped by copy/selection. Build them via

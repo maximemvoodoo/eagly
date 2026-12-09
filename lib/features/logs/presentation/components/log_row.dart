@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../data/models/log_column.dart';
 import '../../data/models/log_entry.dart';
 import '../../services/log_display_list.dart';
+import '../../services/log_message_display.dart';
+import '../../services/unity_rich_text.dart';
 import '../../../../presentation/components/hover_builder.dart';
 import '../../../../presentation/theme/app_theme.dart';
 import '../../../../utils/log_entry_utils.dart';
@@ -45,6 +47,17 @@ class const LogRow({
 
   /// Unfolds or folds [repeat], from its chip.
   final VoidCallback? onToggleRepeat,
+
+  /// The message as this row shows it — rich text rendered, cut to the
+  /// tab's lines per message. Null shows [log]'s message as it is.
+  final LogMessageDisplay? messageDisplay,
+
+  /// Whether the message was unfolded past the tab's lines per message.
+  final bool messageExpanded = false,
+
+  /// Unfolds or folds a message cut to the tab's lines per message, from
+  /// its chip; null leaves the chip out.
+  final VoidCallback? onToggleMessageExpanded,
 }) extends StatelessWidget {
   Color _specialAccentColor(BuildContext context) {
     final theme = context.eaglyTheme;
@@ -126,7 +139,7 @@ class const LogRow({
     bool softWrap = false,
     bool appendCellSeparator = false,
     bool appendRowTerminator = false,
-    InlineSpan? trailing,
+    List<InlineSpan> trailing = const [],
   }) {
     final children = <InlineSpan>[];
     final pattern = TextSearchPattern.fromConfig(search);
@@ -172,7 +185,7 @@ class const LogRow({
     }
     // An empty text is still one span.
     if (children.isEmpty) children.add(TextSpan(text: '', style: style));
-    if (trailing != null) children.add(trailing);
+    children.addAll(trailing);
     if (appendCellSeparator) {
       children.add(_cellSeparatorSpan());
     }
@@ -321,7 +334,7 @@ class const LogRow({
   // Approximates the row height from font metrics to size hit-test areas without
   // IntrinsicHeight (which would add an extra measure pass per row).
   double _approximateRowHeight() => estimateHeight(
-    message: log.message,
+    message: messageDisplay?.text ?? log.message,
     monoStyle: monoStyle,
     wrapText: wrapText,
     messageWidth: messageWidth,
@@ -493,6 +506,36 @@ class const LogRow({
     );
   }
 
+  /// The text of the chip that unfolds a message cut short by [hiddenLines]
+  /// lines — "+12 lines" — or folds it back once [expanded]; null when the
+  /// message has no chip. For measuring the message column; see
+  /// [_MessageLinesChip].
+  static String? linesChipText(int hiddenLines, {required bool expanded}) {
+    if (expanded) return 'Show less';
+    if (hiddenLines <= 0) return null;
+    return hiddenLines == 1 ? '+1 line' : '+$hiddenLines lines';
+  }
+
+  /// [rowStyle] with a rich-text run's [attributes] on top. A `<size>` is in
+  /// the Unity console's pixels, where 12 is a normal line; it scales with
+  /// the log font and stays between half and three times its size.
+  static TextStyle richTextStyle(
+    TextStyle rowStyle,
+    RichTextAttributes attributes,
+  ) {
+    if (attributes.isPlain) return rowStyle;
+    final baseSize = rowStyle.fontSize ?? 12;
+    final size = attributes.size;
+    return rowStyle.copyWith(
+      fontWeight: attributes.bold ? FontWeight.w700 : null,
+      fontStyle: attributes.italic ? FontStyle.italic : null,
+      color: attributes.color,
+      fontSize: size == null
+          ? null
+          : (size * baseSize / 12).clamp(baseSize / 2, baseSize * 3),
+    );
+  }
+
   /// The chip's text for [repeat] — "×248 over 2.1 s" — for measuring the
   /// message column; see [_RepeatChip].
   static String repeatChipText(LogRepeat repeat) {
@@ -517,6 +560,72 @@ class const LogRow({
       LogColumn.tid => monoStyle.copyWith(color: theme.tertiaryTextColor),
       LogColumn.level || LogColumn.message => message,
     };
+  }
+
+  Widget _messageCell(
+    BuildContext context,
+    TextStyle rowStyle,
+    Color levelColor,
+    Color? highlightColor,
+  ) {
+    final display = messageDisplay;
+    final text = display?.text ?? log.message;
+    final runs = display?.runs;
+    final chipText = onToggleMessageExpanded == null
+        ? null
+        : linesChipText(
+            display?.hiddenLineCount ?? 0,
+            expanded: messageExpanded,
+          );
+    return SizedBox(
+      width: messageWidth,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: _buildSelectableText(
+          context,
+          text,
+          rowStyle,
+          styleRuns: runs == null
+              ? null
+              : [
+                  for (final (end, attributes) in runs)
+                    (end, richTextStyle(rowStyle, attributes)),
+                ],
+          highlightColor: highlightColor,
+          softWrap: wrapText,
+          appendRowTerminator: lastVisibleColumn == LogColumn.message,
+          trailing: [
+            if (chipText != null)
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: _MessageLinesChip(
+                    text: chipText,
+                    expanded: messageExpanded,
+                    levelColor: levelColor,
+                    monoStyle: monoStyle,
+                    onPressed: onToggleMessageExpanded!,
+                  ),
+                ),
+              ),
+            if (repeat != null)
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: _RepeatChip(
+                    repeat: repeat!,
+                    levelColor: levelColor,
+                    monoStyle: monoStyle,
+                    onPressed: onToggleRepeat,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -577,34 +686,7 @@ class const LogRow({
             appendRowTerminator: lastVisibleColumn == col,
           ),
       if (isVisible(LogColumn.message))
-        SizedBox(
-          width: messageWidth,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            child: _buildSelectableText(
-              context,
-              log.message,
-              rowStyle,
-              highlightColor: highlightColor,
-              softWrap: wrapText,
-              appendRowTerminator: lastVisibleColumn == LogColumn.message,
-              trailing: repeat == null
-                  ? null
-                  : WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: _RepeatChip(
-                          repeat: repeat!,
-                          levelColor: levelColor,
-                          monoStyle: monoStyle,
-                          onPressed: onToggleRepeat,
-                        ),
-                      ),
-                    ),
-            ),
-          ),
-        ),
+        _messageCell(context, rowStyle, levelColor, highlightColor),
     ];
 
     final rowChildren = <Widget>[];
@@ -747,6 +829,75 @@ class const _RepeatChip({
                       color: levelColor,
                     ),
                   ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Message lines chip ──
+
+/// The chip at the end of a message cut to the tab's lines per message:
+/// "+12 lines" unfolds the whole message in place, "Show less" folds it back.
+/// Not part of the text: a selection copies the message alone.
+class const _MessageLinesChip({
+  required final String text,
+  required final bool expanded,
+  required final Color levelColor,
+  required final TextStyle monoStyle,
+  required final VoidCallback onPressed,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.eaglyTheme;
+    final fontSize = (monoStyle.fontSize ?? 12) - 1;
+    return SelectionContainer.disabled(
+      child: Tooltip(
+        message: expanded
+            ? 'Show only the first lines of this message'
+            : 'Show the whole message',
+        child: HoverBuilder(
+          cursor: SystemMouseCursors.click,
+          builder: (context, hovered) => GestureDetector(
+            key: const ValueKey('log-message-lines-chip'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onPressed,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              decoration: BoxDecoration(
+                color: theme.logBadgeFill(levelColor),
+                borderRadius: BorderRadius.circular(3),
+                border: Border.all(
+                  color: hovered
+                      ? levelColor.withValues(alpha: 0.5)
+                      : Colors.transparent,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    expanded
+                        ? Icons.unfold_less_rounded
+                        : Icons.unfold_more_rounded,
+                    size: fontSize + 2,
+                    color: levelColor,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    text,
+                    style: monoStyle.copyWith(
+                      fontSize: fontSize,
+                      height: 1.3,
+                      color: theme.tertiaryTextColor,
+                    ),
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
                 ],
               ),
             ),
