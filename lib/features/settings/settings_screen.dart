@@ -330,6 +330,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Row(
                     children: [
                       Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Gridlines', style: theme.textTheme.bodyLarge),
+                            Text(
+                              'Dimmed lines between log rows and columns',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      ValueListenableBuilder<bool>(
+                        valueListenable:
+                            PreferencesService.logGridlinesListenable,
+                        builder: (context, on, _) => Switch(
+                          key: const ValueKey('log-gridlines-switch'),
+                          value: on,
+                          onChanged: (value) =>
+                              PreferencesService.logGridlines = value,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SettingsRow(
+                  child: Row(
+                    children: [
+                      Expanded(
                         child: Text(
                           'Zoom level',
                           style: theme.textTheme.bodyLarge,

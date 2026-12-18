@@ -105,29 +105,29 @@ class _LogFeatureViewState extends FeatureViewState<LogFeatureView> {
       return _buildSideBySide(context, controller);
     }
 
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        controller,
-        session,
-        widget.appMemoryBytesListenable,
-      ]),
-      builder: (context, _) => _buildContent(context, controller),
-    );
-  }
-
-  Widget _buildContent(BuildContext context, LogController controller) {
+    final tab = Listenable.merge([
+      controller,
+      session,
+      widget.appMemoryBytesListenable,
+    ]);
     return FeaturePane(
-      header: _buildToolbar(context, controller),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildFilterArea(context, controller),
-          if (controller.liveLoggingInterrupted)
-            _buildInterruptionBanner(context, controller),
-          Expanded(child: _buildViewerArea(context, controller)),
-        ],
+      header: _buildHeader(controller),
+      body: AnimatedBuilder(
+        animation: tab,
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildFilterArea(context, controller),
+            if (controller.liveLoggingInterrupted)
+              _buildInterruptionBanner(context, controller),
+            Expanded(child: _buildViewerArea(context, controller)),
+          ],
+        ),
       ),
-      statusBar: _buildStatusBar(context, controller),
+      statusBar: AnimatedBuilder(
+        animation: tab,
+        builder: (context, _) => _buildStatusBar(context, controller),
+      ),
     );
   }
 
@@ -137,10 +137,7 @@ class _LogFeatureViewState extends FeatureViewState<LogFeatureView> {
   Widget _buildSideBySide(BuildContext context, LogController selected) {
     final tabs = logManager.tabs;
     return FeaturePane(
-      header: AnimatedBuilder(
-        animation: Listenable.merge([selected, session]),
-        builder: (context, _) => _buildToolbar(context, selected),
-      ),
+      header: _buildHeader(selected),
       body: LogSideBySide(
         keys: [for (final tab in tabs) ObjectKey(tab)],
         columnBuilder: (context, index) =>
@@ -213,6 +210,15 @@ class _LogFeatureViewState extends FeatureViewState<LogFeatureView> {
           ),
         ],
       ),
+    );
+  }
+
+  /// The header, repainted when any tab changes: its capture controls and
+  /// toggles reflect, and act on, every tab.
+  Widget _buildHeader(LogController selected) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([...logManager.tabs, session]),
+      builder: (context, _) => _buildToolbar(context, selected),
     );
   }
 

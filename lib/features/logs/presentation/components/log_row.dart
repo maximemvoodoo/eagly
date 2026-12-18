@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/models/log_column.dart';
@@ -62,6 +63,10 @@ class const LogRow({
 
   /// The colour the message is drawn in (Settings → Message colour).
   final LogMessageColor messageColor = LogMessageColor.neutral,
+
+  /// Whether to draw dimmed lines under the row and between its columns
+  /// (Settings → Gridlines).
+  final bool showGridlines = false,
 }) extends StatelessWidget {
   Color _specialAccentColor(BuildContext context) {
     final theme = context.eaglyTheme;
@@ -540,6 +545,89 @@ class const LogRow({
     );
   }
 
+  /// [runs] (or [rowStyle] over the whole [length] when null) with
+  /// everything from [from] on dimmed — a Unity call stack after its
+  /// message. Each piece keeps its own colour, faded.
+  static List<(int, TextStyle)>? dimmedFrom(
+    List<(int, TextStyle)>? runs,
+    TextStyle rowStyle,
+    int length,
+    int? from,
+  ) {
+    if (from == null || from >= length) return runs;
+    final source = runs ?? [(length, rowStyle)];
+    final result = <(int, TextStyle)>[];
+    var start = 0;
+    for (final (end, style) in source) {
+      if (end <= from) {
+        result.add((end, style));
+      } else {
+        if (start < from) result.add((from, style));
+        result.add((end, dimmed(style, rowStyle)));
+      }
+      start = end;
+    }
+    return result;
+  }
+
+  /// [runs] (or [rowStyle] over the whole [text] when null) with every
+  /// `[…]` before [limit] — `[Ads]`, `[Network] 200 OK` — a step bolder, so
+  /// the labels apps put in their messages stand out. A bracket pair counts
+  /// on one line and up to 80 characters; a call stack (from [limit]) is
+  /// left alone.
+  static List<(int, TextStyle)>? bracketsBold(
+    List<(int, TextStyle)>? runs,
+    TextStyle rowStyle,
+    String text,
+    int limit,
+  ) {
+    if (!text.contains('[')) return runs;
+    final ranges = [
+      for (final m in _bracketed.allMatches(text))
+        if (m.end <= limit) (m.start, m.end),
+    ];
+    if (ranges.isEmpty) return runs;
+    final source = runs ?? [(text.length, rowStyle)];
+    final cuts = <int>{
+      for (final (end, _) in source) end,
+      for (final (start, end) in ranges) ...[start, end],
+    }.where((c) => c > 0 && c <= text.length).toList()..sort();
+    final result = <(int, TextStyle)>[];
+    var runIndex = 0;
+    var rangeIndex = 0;
+    var start = 0;
+    for (final end in cuts) {
+      while (source[runIndex].$1 < end) {
+        runIndex++;
+      }
+      while (rangeIndex < ranges.length && ranges[rangeIndex].$2 <= start) {
+        rangeIndex++;
+      }
+      final style = source[runIndex].$2;
+      final inside =
+          rangeIndex < ranges.length && ranges[rangeIndex].$1 <= start;
+      result.add((end, inside ? _bolder(style) : style));
+      start = end;
+    }
+    return result;
+  }
+
+  static final RegExp _bracketed = RegExp(r'\[[^\[\]\n]{1,80}\]');
+
+  static TextStyle _bolder(TextStyle style) {
+    final weight = style.fontWeight ?? FontWeight.w400;
+    return weight.value >= FontWeight.w600.value
+        ? style
+        : style.copyWith(fontWeight: FontWeight.w600);
+  }
+
+  /// [style] faded for a call stack.
+  static TextStyle dimmed(TextStyle style, TextStyle rowStyle) {
+    final color = style.color ?? rowStyle.color;
+    if (color == null) return style;
+    return style.copyWith(color: color.withValues(alpha: color.a * 0.5));
+  }
+
   /// The chip's text for [repeat] — "×248 over 2.1 s" — for measuring the
   /// message column; see [_RepeatChip].
   static String repeatChipText(LogRepeat repeat) {
@@ -589,12 +677,22 @@ class const LogRow({
           context,
           text,
           rowStyle,
-          styleRuns: runs == null
-              ? null
-              : [
-                  for (final (end, attributes) in runs)
-                    (end, richTextStyle(rowStyle, attributes)),
-                ],
+          styleRuns: dimmedFrom(
+            bracketsBold(
+              runs == null
+                  ? null
+                  : [
+                      for (final (end, attributes) in runs)
+                        (end, richTextStyle(rowStyle, attributes)),
+                    ],
+              rowStyle,
+              text,
+              display?.dimFrom ?? text.length,
+            ),
+            rowStyle,
+            text.length,
+            display?.dimFrom,
+          ),
           highlightColor: highlightColor,
           softWrap: wrapText,
           appendRowTerminator: lastVisibleColumn == LogColumn.message,
@@ -704,6 +802,21 @@ class const LogRow({
         ),
     ];
 
+    // Where each column gap's centre falls, for the gridlines: the cells'
+    // widths in the order they are laid out, a column gap after each.
+    final cellWidths = <double>[
+      kSelectionColumnWidth,
+      for (final col in visible) widthOf(col),
+      if (isVisible(LogColumn.message)) messageWidth,
+    ];
+    final columnLines = <double>[];
+    var x = 0.0;
+    for (var i = 0; i + 1 < cellWidths.length; i++) {
+      x += cellWidths[i];
+      columnLines.add(x + LogViewer.columnSpacing / 2);
+      x += LogViewer.columnSpacing;
+    }
+
     final rowChildren = <Widget>[];
     for (var cellIndex = 0; cellIndex < rowCells.length; cellIndex++) {
       if (cellIndex > 0) {
@@ -721,9 +834,17 @@ class const LogRow({
       color: isCurrentMatch
           ? logTheme.searchCurrentRowColor
           : (isSelected ? selectedRowColor : null),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: rowChildren,
+      child: CustomPaint(
+        foregroundPainter: showGridlines
+            ? _GridlinePainter(
+                columnLines: columnLines,
+                color: gridlineColor(Theme.of(context)),
+              )
+            : null,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: rowChildren,
+        ),
       ),
     );
 
@@ -921,4 +1042,44 @@ class const _MessageLinesChip({
       ),
     );
   }
+}
+
+// ── Gridlines ──
+
+/// The gridlines' colour: dimmed, but still visible. On dark backgrounds
+/// `outlineVariant` is too close to the row colour, so a light tint of the
+/// text colour is used instead.
+@visibleForTesting
+Color gridlineColor(ThemeData theme) {
+  final scheme = theme.colorScheme;
+  return theme.brightness == Brightness.dark
+      ? scheme.onSurface.withValues(alpha: 0.16)
+      : scheme.outlineVariant.withValues(alpha: 0.35);
+}
+
+/// Dimmed lines over a row: one along its bottom, and one through the
+/// middle of each column gap. Painted over the row rather than laid out in
+/// it, so they never change a row's height.
+class _GridlinePainter extends CustomPainter {
+  _GridlinePainter({required this.columnLines, required this.color});
+
+  final List<double> columnLines;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    final bottom = size.height - 0.5;
+    canvas.drawLine(Offset(0, bottom), Offset(size.width, bottom), paint);
+    for (final x in columnLines) {
+      if (x >= size.width) break;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridlinePainter old) =>
+      old.color != color || !listEquals(old.columnLines, columnLines);
 }

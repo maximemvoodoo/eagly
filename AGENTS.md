@@ -162,6 +162,20 @@ listens and turns connect/disconnect transitions into `onDeviceConnected()` /
   grey by default (light on dark, dark on light), the level's colour (`byLevel`, the old look),
   or any colour. It is the *base* colour — verbose, debug and info only; warnings, errors and
   faults always keep their level colour, and the level badge never changes.
+- **Message emphasis:** in a message, `[…]` on one line (up to 80 characters) is drawn a step
+  bolder (`LogRow.bracketsBold`), and a Unity line's call stack — from the first line after the
+  message that looks like a frame (`Type:Method (`, `at …(`, Unity's `(Filename: …)` footer;
+  `LogMessageDisplay.callStackLine`) — is drawn at half opacity (`dimFrom`, `LogRow.dimmedFrom`).
+  Both are colour/weight only; text, copy and search are unchanged.
+- **Gridlines:** rows draw dimmed gridlines (a line under each row and one in the middle of
+  each column gap; `_GridlinePainter` in `log_row.dart`, positions from the same widths the
+  cells use). Settings → Gridlines turns them off (`PreferencesService.logGridlines`,
+  listenable).
+- **Header buttons act on every tab:** Start/Restart, Pause/Resume, Clear and the view toggles
+  on the right of the Logs header (and their app-menu items) go through
+  `LogSessionManager`'s `*All` / `set*ForAll` methods so every open tab — side by side or
+  not — stays alike; a toggle takes its new value from the selected tab. Copy, export,
+  import and "Clear selected rows" stay on the selected tab.
 - **Message display (lines per message, rich text):** like the Unity console, a tab can
   cut each message to its first N lines (`LogTabSettings.messageMaxLines`, 0 = all; the
   toolbar's "Lines per message" picker) and render Unity rich-text tags — `<b>`, `<i>`,
@@ -600,7 +614,12 @@ listens and turns connect/disconnect transitions into `onDeviceConnected()` /
   while the open panes already match it;
   `WorkspaceLayoutMemory.saved`, `PreferencesService.savedWorkspaceLayout`), applied on a
   session's first `activate()` and cut down to the panes `DeviceSessionController.supportsPane`
-  allows — Crash Reports is iOS-only, Mirror needs a host that can mirror the platform. Adding a
+  allows — Crash Reports is iOS-only, Mirror needs a host that can mirror the platform. Saving
+  also keeps the device's live log tabs — names, `LogTabSettings`, filters, selection and side
+  by side (`LogTabsSnapshot`, `WorkspaceLayoutMemory.savedLogTabs`,
+  `PreferencesService.savedLogTabs`); a device opening with the saved layout gets them back
+  (`LogSessionManager.restore`, before the first tab starts capturing). Imported tabs are not
+  kept, and `matchesSavedLayout` compares panes only. Adding a
   pane is a `WorkspacePane` value plus a case in `_Workspace` (`device_screen_content.dart`) and
   in `supportsPane` — the doc has the checklist.
 - **Imported logs workspace:** opening a log file with no device hosts it in a single

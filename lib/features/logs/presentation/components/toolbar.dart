@@ -11,8 +11,12 @@ import 'log_tab_strip.dart';
 /// slot holds the log-tab strip. The capture controls (start/restart,
 /// pause, clear) are its primary controls and never collapse; the view
 /// toggles collapse into the overflow menu as the pane narrows, and copy
-/// all, export and import live in that menu only. Imported logs have
-/// nothing to capture, so they show no primary controls.
+/// all, export and import live in that menu only.
+///
+/// Capture controls and view toggles act on every open tab; copy, export
+/// and clearing the row selection act on the selected one. Imported logs
+/// have nothing to capture, so with no live tab there are no primary
+/// controls.
 class const Toolbar({
   super.key,
   required final LogController controller,
@@ -25,38 +29,42 @@ class const Toolbar({
   @override
   Widget build(BuildContext context) {
     final c = controller;
+    final m = logManager;
 
     return FeatureViewHeader(
       title: 'Logs',
       tabs: LogTabStrip(logManager: logManager, onImportLog: onImportLog),
       closeTooltip: 'Close logs pane',
       onClose: onClose,
+      // Capture controls and view options act on every open tab (see
+      // "Toolbar actions" in LogSessionManager); a toggle shows the selected
+      // tab's state and gives its new value to all.
       primary: [
-        if (!c.isImported) ...[
+        if (m.hasLiveTabs) ...[
           ToolbarAction(
-            icon: c.isRunning ? Icons.restart_alt_rounded : Icons.play_arrow,
-            label: c.isRunning ? 'Restart' : 'Start',
-            tooltip: !c.isConnected
+            icon: m.anyRunning ? Icons.restart_alt_rounded : Icons.play_arrow,
+            label: m.anyRunning ? 'Restart all tabs' : 'Start all tabs',
+            tooltip: !m.canStartAny
                 ? 'Device is disconnected'
-                : c.isRunning
-                ? 'Restart'
-                : 'Start',
-            onPressed: c.isConnected ? c.startLogcat : null,
+                : m.anyRunning
+                ? 'Restart all tabs'
+                : 'Start all tabs',
+            onPressed: m.canStartAny ? m.startAll : null,
           ),
           ToolbarAction(
-            icon: c.isPaused ? Icons.play_arrow : Icons.pause,
-            label: c.isPaused ? 'Resume' : 'Pause',
-            tooltip: c.isRunning
-                ? (c.isPaused ? 'Resume' : 'Pause')
+            icon: m.allRunningPaused ? Icons.play_arrow : Icons.pause,
+            label: m.allRunningPaused ? 'Resume all tabs' : 'Pause all tabs',
+            tooltip: m.anyRunning
+                ? (m.allRunningPaused ? 'Resume all tabs' : 'Pause all tabs')
                 : 'Not running',
-            isActive: c.isPaused,
-            onPressed: c.isRunning ? c.togglePauseResume : null,
+            isActive: m.allRunningPaused,
+            onPressed: m.anyRunning ? m.togglePauseAll : null,
           ),
           ToolbarAction(
             icon: Icons.delete_outline,
-            label: 'Clear logs',
-            tooltip: c.hasLogs ? 'Clear logs' : 'No logs to clear',
-            onPressed: c.hasLogs ? c.clearLogs : null,
+            label: 'Clear all tabs',
+            tooltip: m.anyHasLogs ? 'Clear all tabs' : 'No logs to clear',
+            onPressed: m.anyHasLogs ? m.clearAll : null,
           ),
         ],
       ],
@@ -73,51 +81,53 @@ class const Toolbar({
         ToolbarAction(
           icon: c.wrapText ? Icons.wrap_text : Icons.notes,
           label: 'Wrap long lines',
-          tooltip: c.wrapText ? 'Disable Wrap' : 'Enable Wrap',
+          tooltip: c.wrapText
+              ? 'Disable wrap in all tabs'
+              : 'Enable wrap in all tabs',
           isActive: c.wrapText,
-          onPressed: c.toggleWrapText,
+          onPressed: () => m.setWrapTextForAll(!c.wrapText),
         ),
         ToolbarAction(
           icon: c.autoScroll ? Icons.vertical_align_bottom : Icons.swipe_down,
           label: 'Auto-scroll',
-          tooltip: c.autoScroll ? 'Auto-scroll ON' : 'Auto-scroll OFF',
+          tooltip: c.autoScroll
+              ? 'Auto-scroll ON (all tabs)'
+              : 'Auto-scroll OFF (all tabs)',
           isActive: c.autoScroll,
-          onPressed: c.toggleAutoScroll,
+          onPressed: () => m.setAutoScrollForAll(!c.autoScroll),
         ),
         ToolbarAction(
           icon: c.collapseRepeats ? Icons.unfold_less : Icons.unfold_more,
           label: 'Collapse repeats',
           tooltip: c.collapseRepeats
-              ? 'Collapse repeats ON'
-              : 'Collapse repeats OFF',
+              ? 'Collapse repeats ON (all tabs)'
+              : 'Collapse repeats OFF (all tabs)',
           isActive: c.collapseRepeats,
-          onPressed: c.toggleCollapseRepeats,
+          onPressed: () => m.setCollapseRepeatsForAll(!c.collapseRepeats),
         ),
 
         ToolbarAction(
           icon: Icons.vertical_split_outlined,
-          label: logManager.showsSideBySide
+          label: m.showsSideBySide
               ? 'Show one tab at a time'
               : 'Show tabs side by side',
-          tooltip: !logManager.canShowSideBySide
+          tooltip: !m.canShowSideBySide
               ? 'Open a second tab to show tabs side by side'
-              : logManager.showsSideBySide
+              : m.showsSideBySide
               ? 'Show one tab at a time'
               : 'Show tabs side by side',
-          isActive: logManager.showsSideBySide,
-          onPressed: logManager.canShowSideBySide
-              ? logManager.toggleSideBySide
-              : null,
+          isActive: m.showsSideBySide,
+          onPressed: m.canShowSideBySide ? m.toggleSideBySide : null,
         ),
         _messageLinesAction(c),
         ToolbarAction(
           icon: Icons.format_color_text,
           label: 'Rich text',
           tooltip: c.richText
-              ? 'Rich text ON (<b>, <i>, <color>, <size>)'
-              : 'Rich text OFF: tags shown as written',
+              ? 'Rich text ON in all tabs (<b>, <i>, <color>, <size>)'
+              : 'Rich text OFF in all tabs: tags shown as written',
           isActive: c.richText,
-          onPressed: c.toggleRichText,
+          onPressed: () => m.setRichTextForAll(!c.richText),
         ),
 
         // ── Menu only: copy everything, export, import ────────────────
@@ -163,7 +173,7 @@ class const Toolbar({
       icon: Icons.format_line_spacing,
       label: 'Lines per message: ${label(current)}',
       isActive: current > 0,
-      onPressed: () => c.setMessageMaxLines(next),
+      onPressed: () => logManager.setMessageMaxLinesForAll(next),
       barBuilder: (context, action) => PopupMenuButton<int>(
         tooltip: 'Lines per message: ${label(current)}',
         iconSize: FeatureViewHeader.iconSize,
@@ -172,7 +182,7 @@ class const Toolbar({
           color: current > 0 ? Theme.of(context).colorScheme.primary : null,
         ),
         initialValue: current,
-        onSelected: c.setMessageMaxLines,
+        onSelected: logManager.setMessageMaxLinesForAll,
         itemBuilder: (context) => [
           for (final lines in choices)
             CheckedPopupMenuItem(

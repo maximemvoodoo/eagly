@@ -10,6 +10,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../data/models/log_column.dart';
 import '../../data/models/log_entry.dart';
+import '../../data/models/log_framework.dart';
 import '../../data/models/log_message_color.dart';
 import '../../services/log_display_list.dart';
 import '../../services/log_message_display.dart';
@@ -232,6 +233,9 @@ class _LogViewerState extends State<LogViewer> {
     PreferencesService.logMessageColorListenable.addListener(
       _onMessageColorChanged,
     );
+    PreferencesService.logGridlinesListenable.addListener(
+      _onMessageColorChanged,
+    );
   }
 
   @override
@@ -294,6 +298,9 @@ class _LogViewerState extends State<LogViewer> {
     PreferencesService.logMessageColorListenable.removeListener(
       _onMessageColorChanged,
     );
+    PreferencesService.logGridlinesListenable.removeListener(
+      _onMessageColorChanged,
+    );
     _timestampHeaderDate.dispose();
     super.dispose();
   }
@@ -315,6 +322,8 @@ class _LogViewerState extends State<LogViewer> {
     });
   }
 
+  /// Repaints the rows after a look setting (message colour, gridlines)
+  /// changes.
   void _onMessageColorChanged() {
     if (mounted) setState(() {});
   }
@@ -1329,6 +1338,7 @@ class _LogViewerState extends State<LogViewer> {
       repeat: repeat,
       messageDisplay: messageDisplay,
       messageColor: _messageColor,
+      showGridlines: PreferencesService.logGridlinesListenable.value,
       messageExpanded: expanded,
       onToggleMessageExpanded: widget.messageMaxLines <= 0
           ? null
@@ -1481,6 +1491,7 @@ class _LogViewerState extends State<LogViewer> {
     return LogMessageDisplay.forEntry(
       log,
       richText: widget.richText && !log.isSpecialEntry,
+      dimCallStack: !log.isSpecialEntry && LogFramework.unity.matches(log),
       maxLines: log.isSpecialEntry || _expandedMessageIds.contains(log.id)
           ? 0
           : widget.messageMaxLines,

@@ -820,11 +820,35 @@ class LogController(super.session, {required LogTabSettings initialSettings})
     _applyFilterConfig(configuration);
   }
 
+  /// This tab's view options as they stand, for saving with the layout.
+  LogTabSettings get settings => _settings;
+
+  /// Puts back a tab saved with the layout (`LogTabsSnapshot`): its name,
+  /// view options and filter. Called before capture starts, so the buffer
+  /// is still empty when its size changes.
+  void restoreState({
+    required LogTabSettings settings,
+    required LogFilters filters,
+    String? name,
+  }) {
+    customName = name;
+    final storedLogs = logs;
+    _logViewerRevision++;
+    _displayRows.collapse = settings.collapseRepeats;
+    _settings = settings;
+    _replaceStoredLogs(storedLogs);
+    applyFilters(filters);
+    _notify();
+  }
+
   void setSelectedLogLevel(LogLevel level) => filter.setLevel(level);
 
-  void toggleWrapText() {
+  void toggleWrapText() => setWrapText(!wrapText);
+
+  void setWrapText(bool value) {
+    if (value == wrapText) return;
     _logViewerRevision++;
-    _updateSettings(_settings.copyWith(wrapText: !wrapText));
+    _updateSettings(_settings.copyWith(wrapText: value));
   }
 
   /// Shows at most [lines] lines of each message (0: all of them).
@@ -836,21 +860,30 @@ class LogController(super.session, {required LogTabSettings initialSettings})
   }
 
   /// Renders Unity rich-text tags in messages, or shows them as written.
-  void toggleRichText() {
+  void toggleRichText() => setRichText(!richText);
+
+  void setRichText(bool value) {
+    if (value == richText) return;
     _logViewerRevision++;
-    _updateSettings(_settings.copyWith(richText: !richText));
+    _updateSettings(_settings.copyWith(richText: value));
   }
 
-  void toggleAutoScroll() {
-    _updateSettings(_settings.copyWith(autoScroll: !autoScroll));
+  void toggleAutoScroll() => setAutoScroll(!autoScroll);
+
+  void setAutoScroll(bool value) {
+    if (value == autoScroll) return;
+    _updateSettings(_settings.copyWith(autoScroll: value));
   }
 
   /// Turns folding of repeated lines on or off for this tab. The current
   /// search match stays on the same line.
-  void toggleCollapseRepeats() {
+  void toggleCollapseRepeats() => setCollapseRepeats(!collapseRepeats);
+
+  void setCollapseRepeats(bool value) {
+    if (value == collapseRepeats) return;
     _keepingCurrentMatch(() {
-      _displayRows.collapse = !collapseRepeats;
-      _settings = _settings.copyWith(collapseRepeats: !collapseRepeats);
+      _displayRows.collapse = value;
+      _settings = _settings.copyWith(collapseRepeats: value);
     });
     _notify();
   }
@@ -1883,6 +1916,13 @@ class LogController(super.session, {required LogTabSettings initialSettings})
       reconnect: true,
       message: 'Restarting live logging for ${device.displayName}…',
     );
+  }
+
+  /// Pauses or resumes a running capture; nothing when stopped or already
+  /// so.
+  void setPaused(bool paused) {
+    if (logcatState == LogcatState.stopped || paused == isPaused) return;
+    togglePauseResume();
   }
 
   void togglePauseResume() {

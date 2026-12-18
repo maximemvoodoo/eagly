@@ -1,6 +1,7 @@
 import 'package:fl_panel/fl_panel.dart';
 import 'package:flutter/foundation.dart';
 
+import '../features/logs/data/models/log_tabs_snapshot.dart';
 import '../services/preferences_service.dart';
 
 /// A feature pane of the device workspace: one per rail destination that
@@ -353,6 +354,10 @@ class WorkspaceLayoutMemory() {
   /// when the user saves or clears it.
   LayoutNode? saved;
 
+  /// The log tabs saved along with [saved] — names, options and filters —
+  /// that devices opening with the saved layout get back; null when none.
+  LogTabsSnapshot? savedLogTabs;
+
   /// [arrangement] as JSON for storage; null for none.
   static Map<String, Object?>? encode(LayoutNode? arrangement) =>
       arrangement == null
@@ -410,6 +415,26 @@ class _PersistedWorkspaceLayoutMemory extends WorkspaceLayoutMemory {
     PreferencesService.savedWorkspaceLayout = WorkspaceLayoutMemory.encode(
       value,
     );
+  }
+
+  bool _savedLogTabsLoaded = false;
+
+  @override
+  LogTabsSnapshot? get savedLogTabs {
+    if (!_savedLogTabsLoaded) {
+      _savedLogTabsLoaded = true;
+      super.savedLogTabs = LogTabsSnapshot.fromJson(
+        PreferencesService.savedLogTabs,
+      );
+    }
+    return super.savedLogTabs;
+  }
+
+  @override
+  set savedLogTabs(LogTabsSnapshot? value) {
+    _savedLogTabsLoaded = true;
+    super.savedLogTabs = value;
+    PreferencesService.savedLogTabs = value?.toJson();
   }
 
   @override

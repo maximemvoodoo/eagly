@@ -92,9 +92,13 @@ class AppMenuController(final DeviceSessionManager _manager)
 
   // ── Commands (no-op when there is no active log) ───────────────────────────
   void reloadDevices() => _manager.refreshDevices();
-  void startOrRestartLogcat() => _activeLog?.startLogcat();
-  void togglePauseResume() => _activeLog?.togglePauseResume();
-  void clearLogs() => _activeLog?.clearLogs();
+  // Capture and view commands act on every log tab, like the Logs header's
+  // buttons they mirror.
+  LogSessionManager? get _activeLogManager =>
+      _manager.selected?.logSessionManager;
+  void startOrRestartLogcat() => _activeLogManager?.startAll();
+  void togglePauseResume() => _activeLogManager?.togglePauseAll();
+  void clearLogs() => _activeLogManager?.clearAll();
   void scrollToEnd() => _activeLog?.scrollToEnd();
   void activateSearch() => _activeLog?.activateSearchFromSelection();
   void searchNext() => _activeLog?.onSearchNext();
@@ -102,8 +106,16 @@ class AppMenuController(final DeviceSessionManager _manager)
   void focusFilter() => _activeLog?.activateFilterInput();
   void clearFilter() => _activeLog?.clearFilter();
   void setLogLevel(LogLevel level) => _activeLog?.setSelectedLogLevel(level);
-  void toggleWrapText() => _activeLog?.toggleWrapText();
-  void toggleAutoScroll() => _activeLog?.toggleAutoScroll();
+  void toggleWrapText() {
+    final log = _activeLog;
+    if (log != null) _activeLogManager?.setWrapTextForAll(!log.wrapText);
+  }
+
+  void toggleAutoScroll() {
+    final log = _activeLog;
+    if (log != null) _activeLogManager?.setAutoScrollForAll(!log.autoScroll);
+  }
+
   void saveLayout() => _manager.saveLayout();
   void clearSavedLayout() => _manager.clearSavedLayout();
 

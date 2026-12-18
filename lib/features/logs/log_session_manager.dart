@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'data/models/log_entry.dart';
+import 'data/models/log_tabs_snapshot.dart';
 import 'services/log_file_service.dart';
 import '../../services/preferences_service.dart';
 import '../../session/device_session_controller.dart';
@@ -89,6 +92,84 @@ class LogSessionManager extends TabListManager<LogController> {
   String labelFor(int index) =>
       tabAt(index).customName ?? defaultLabelFor(index);
 
+  // ── Toolbar actions: applied to every open tab ─────────────────────────
+  //
+  // The buttons on the right of the Logs header act on all tabs at once, so
+  // tabs shown side by side stay alike. A toggle takes its new value from
+  // the selected tab and gives that same value to every tab.
+
+  /// The tabs that capture from the device (not imported files).
+  Iterable<LogController> get liveTabs => tabs.where((t) => !t.isImported);
+
+  bool get hasLiveTabs => liveTabs.isNotEmpty;
+
+  /// Whether any live tab can start (or restart) capturing.
+  bool get canStartAny => liveTabs.any((t) => t.isConnected);
+
+  /// Whether any live tab is capturing (running or paused).
+  bool get anyRunning => liveTabs.any((t) => t.isRunning);
+
+  /// Whether every capturing tab is paused — the header then offers Resume.
+  bool get allRunningPaused {
+    final running = liveTabs.where((t) => t.isRunning);
+    return running.isNotEmpty && running.every((t) => t.isPaused);
+  }
+
+  /// Whether any tab has lines to clear.
+  bool get anyHasLogs => liveTabs.any((t) => t.hasLogs);
+
+  /// Starts, or restarts, capture in every connected live tab.
+  void startAll() {
+    for (final tab in liveTabs) {
+      if (tab.isConnected) unawaited(tab.startLogcat());
+    }
+  }
+
+  /// Pauses every capturing tab, or resumes them all when all are paused.
+  void togglePauseAll() {
+    final pause = !allRunningPaused;
+    for (final tab in liveTabs) {
+      tab.setPaused(pause);
+    }
+  }
+
+  /// Clears the lines of every live tab.
+  void clearAll() {
+    for (final tab in liveTabs) {
+      if (tab.hasLogs) tab.clearLogs();
+    }
+  }
+
+  void setWrapTextForAll(bool value) {
+    for (final tab in tabs) {
+      tab.setWrapText(value);
+    }
+  }
+
+  void setAutoScrollForAll(bool value) {
+    for (final tab in tabs) {
+      tab.setAutoScroll(value);
+    }
+  }
+
+  void setCollapseRepeatsForAll(bool value) {
+    for (final tab in tabs) {
+      tab.setCollapseRepeats(value);
+    }
+  }
+
+  void setMessageMaxLinesForAll(int lines) {
+    for (final tab in tabs) {
+      tab.setMessageMaxLines(lines);
+    }
+  }
+
+  void setRichTextForAll(bool value) {
+    for (final tab in tabs) {
+      tab.setRichText(value);
+    }
+  }
+
   /// Whether the tab at [index] can be closed. In the imports-only workspace
   /// at least one tab is always kept (the first imported file is permanent).
   /// Otherwise imported tabs are always closable and a live tab is closable
@@ -99,6 +180,61 @@ class LogSessionManager extends TabListManager<LogController> {
     if (_importsOnly) return tabCount > 1;
     if (tabAt(index).isImported) return true;
     return tabs.where((t) => !t.isImported).length > 1;
+  }
+
+  // ── Saved with the layout ──────────────────────────────────────────────
+
+  /// The live tabs as View → Save Layout keeps them; null in the
+  /// imports-only workspace.
+  LogTabsSnapshot? snapshot() {
+    if (_importsOnly) return null;
+    final live = liveTabs.toList();
+    if (live.isEmpty) return null;
+    final selected = selectedTab;
+    final selectedLive = selected == null ? -1 : live.indexOf(selected);
+    return LogTabsSnapshot(
+      tabs: [
+        for (final tab in live)
+          LogTabSnapshot(
+            name: tab.customName,
+            settings: tab.settings,
+            filters: tab.filter.state,
+          ),
+      ],
+      selectedIndex: selectedLive < 0 ? 0 : selectedLive,
+      sideBySide: _sideBySide && live.length > 1,
+    );
+  }
+
+  /// Gives the live tabs the names, options and filters of [snapshot],
+  /// opening more live tabs when it has more. Meant for a device that is
+  /// opening, before [activateFirst]: the extra tabs start capturing here,
+  /// the first one when [activateFirst] runs.
+  void restore(LogTabsSnapshot snapshot) {
+    if (isDisposed || _importsOnly || snapshot.tabs.isEmpty) return;
+    final first = liveTabs.firstOrNull;
+    if (first == null) return;
+    final saved = snapshot.tabs.first;
+    first.restoreState(
+      settings: saved.settings,
+      filters: saved.filters,
+      name: saved.name,
+    );
+    for (final saved in snapshot.tabs.skip(1)) {
+      final tab = LogController(_session, initialSettings: saved.settings)
+        ..restoreState(
+          settings: saved.settings,
+          filters: saved.filters,
+          name: saved.name,
+        );
+      appendTab(tab, notify: false);
+      tab.activate();
+    }
+    final live = liveTabs.toList();
+    final selected = live[snapshot.selectedIndex.clamp(0, live.length - 1)];
+    selectTab(tabs.toList().indexOf(selected));
+    _sideBySide = snapshot.sideBySide && tabCount > 1;
+    notifyChanged();
   }
 
   /// Activates the first live tab — called once when the device session is

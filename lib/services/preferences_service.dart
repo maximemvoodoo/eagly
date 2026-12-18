@@ -36,6 +36,7 @@ class PreferencesService {
     themeModeListenable.value = themeMode;
     logFontSizeListenable.value = logFontSize;
     logMessageColorListenable.value = logMessageColor;
+    logGridlinesListenable.value = logGridlines;
     recentLogFilesListenable.value = recentLogFiles;
     tipsEnabledListenable.value = tipsEnabled;
     zoomLevelListenable.value = zoomLevel;
@@ -72,6 +73,7 @@ class PreferencesService {
   static const _keyLogExportFormat = 'logExportFormat';
   static const _keyLogFontSize = 'logFontSize';
   static const _keyLogMessageColor = 'logMessageColor';
+  static const _keyLogGridlines = 'logGridlines';
   static const _keyRecentLogFiles = 'recentLogFiles';
   static const _keyTipsEnabled = 'tipsEnabled';
   static const _keyTipRotationIndex = 'tipRotationIndex';
@@ -90,6 +92,7 @@ class PreferencesService {
   static const _keyFilesShowHidden = 'filesShowHidden';
   static const _keyWorkspaceLayout = 'workspaceLayout';
   static const _keySavedWorkspaceLayout = 'savedWorkspaceLayout';
+  static const _keySavedLogTabs = 'savedLogTabs';
   static const _keyMcpEnabled = 'mcpEnabled';
   static const _keyMcpPort = 'mcpPort';
   static const _keyMcpRequireToken = 'mcpRequireToken';
@@ -271,6 +274,16 @@ class PreferencesService {
   static set logMessageColor(LogMessageColor v) {
     logMessageColorListenable.value = v;
     _prefs.setString(_keyLogMessageColor, v.encode());
+  }
+
+  /// Whether log rows draw dimmed lines between rows and columns;
+  /// listenable so open log views repaint when it changes.
+  static final ValueNotifier<bool> logGridlinesListenable = ValueNotifier(true);
+
+  static bool get logGridlines => _prefs.getBool(_keyLogGridlines) ?? true;
+  static set logGridlines(bool v) {
+    logGridlinesListenable.value = v;
+    _prefs.setBool(_keyLogGridlines, v);
   }
 
   // --- Zoom level (scales the entire app: fonts, paddings, dimensions) ---
@@ -478,6 +491,27 @@ class PreferencesService {
       _prefs.remove(_keySavedWorkspaceLayout);
     } else {
       _prefs.setJson(_keySavedWorkspaceLayout, v);
+    }
+  }
+
+  /// The log tabs saved with the layout, as `LogTabsSnapshot.toJson`
+  /// writes them; null when none are saved or the value is not JSON.
+  static Map<String, Object?>? get savedLogTabs {
+    try {
+      return _prefs.getJson<Map<String, Object?>?>(
+        _keySavedLogTabs,
+        (json) => json is Map<String, Object?> ? json : null,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static set savedLogTabs(Map<String, Object?>? v) {
+    if (v == null) {
+      _prefs.remove(_keySavedLogTabs);
+    } else {
+      _prefs.setJson(_keySavedLogTabs, v);
     }
   }
 

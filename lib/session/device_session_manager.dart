@@ -158,6 +158,7 @@ class DeviceSessionManager({
       category: 'workspace.layout',
     );
     _layoutMemory.saved = session.workspaceLayout.root;
+    _layoutMemory.savedLogTabs = session.logSessionManager.snapshot();
     notifyListeners();
   }
 
@@ -165,6 +166,7 @@ class DeviceSessionManager({
   void clearSavedLayout() {
     if (!hasSavedLayout) return;
     _layoutMemory.saved = null;
+    _layoutMemory.savedLogTabs = null;
     notifyListeners();
   }
 

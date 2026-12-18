@@ -341,6 +341,15 @@ class DeviceSessionController._({
     opened.forEach(_startPane);
   }
 
+  /// Gives the log tabs the names, options and filters saved with the
+  /// layout. Only when the device opens with that layout.
+  void _restoreSavedLogTabs() {
+    final memory = workspaceLayout.memory;
+    final tabs = memory.savedLogTabs;
+    if (isImportedWorkspace || memory.saved == null || tabs == null) return;
+    logSessionManager.restore(tabs);
+  }
+
   void closePane(WorkspacePane pane) {
     if (!workspaceLayout.isOpen(pane)) return;
     _editLayout(() => workspaceLayout.hide(pane));
@@ -428,6 +437,7 @@ class DeviceSessionController._({
       category: 'navigation.device_tab',
       data: {'platform': platform.name, 'deviceId': id},
     );
+    _restoreSavedLogTabs();
     logSessionManager.activateFirst();
     _openSavedLayout();
     _notify();
